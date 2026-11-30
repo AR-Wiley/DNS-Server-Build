@@ -5,7 +5,7 @@ import shutil
 from datetime import datetime
 
 admin_tools = ["bind", "bind-utils", "firewalld", "policycoreutils-python-utils"]
-updates = ["dnf update -y","dnf upgrade -y","dnf dist-upgrade -y","dnf clean all","dnf autoremove -y"]
+updates = ["dnf upgrade -y", "dnf clean all", "dnf autoremove -y"]
 
 log_path = "/var/log/SysAdmin-Logs"
 update_file = "updates.log"
@@ -49,11 +49,12 @@ def update(lst):
             print(f"Success: {i}")
         except subprocess.CalledProcessError:
             current_time = timestamp()
-            with open(update_path, "a") as f:
-                f.write(f"{current_time} - Failed: {i}\n")
-            print(f"Failed: {i}")
+            with open(software_path, "a") as f:
+                f.write(f"{current_time} - Failed: dnf install -y {i}\n")
+            print(f"Failed: {i} installation")
 
 def main():
+
     check_root()
     validateLogPath(log_path)
     validateLogFile(file_paths)
@@ -63,6 +64,7 @@ def main():
         command = ["dnf", "install", "-y", i]
         if shutil.which(i) is not None:
             print(f"{i} is already installed.")
+            continue
         try:
             subprocess.run(command, check=True)
             current_time = timestamp()
@@ -70,7 +72,7 @@ def main():
                 f.write(f"{current_time} - Success: dnf install -y {i}\n")
             print(f"Success: {i} installed")
         except subprocess.CalledProcessError:
-           current_time = timestamp()
+            current_time = timestamp()
             with open(software_path, "a") as f:
                 f.write(f"{current_time} - Failed: dnf install -y {i}\n")
             print(f"Failed: {i} installation")
@@ -78,3 +80,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
