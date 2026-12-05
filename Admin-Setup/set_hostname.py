@@ -1,12 +1,12 @@
 import os
 import sys
 import subprocess
+from pathlib import Path
 from datetime import datetime
 
-hostname_file = "/etc/hostname"
-log_path = "/var/log/SysAdmin-Logs"
-log_file = "config.log"
-log_file_path = os.path.join(log_path,log_file)
+hostname_file = Path("/etc/hostname")
+log_path = Path("/var/log/SysAdmin-Logs")
+log_file = log_path / "config.log"
 hostname = "FDSA-DNS01"
 
 def check_root():
@@ -15,51 +15,59 @@ def check_root():
         sys.exit(1)
 
 def validate_hostname_path(path):
-    if not os.path.exists(path):
-        print("/etc/hostname does not exist. Unable to proceed", file=sys.stderr)
+    if not path.exists():
+        print(f"{path} does not exist. Unable to proceed", file=sys.stderr)
         sys.exit(1)
 
 def validateLogPath(path):
-    if not os.path.exists(path):
-        try:
-            os.makedirs(path)
-        except Exception as e:
-            print(f"An error has occured in creating log path: {e}")
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {path}: {e}")
+        sys.exit(1)
 
-def validateLogFile(path):
-    if not os.path.isfile(path):
-        try:
-            with open(path, "w") as f:
-                pass
-        except Exception as e:
-            print(f"An error has occured in creating log file: {e}")
+def validateLogFile(file):
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch(exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {file}: {e}")
+        sys.exit(1)
 
 def timestamp():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+def success():
+    command = ["reboot"]
+    current_time = timestamp()
+    with open(hostname_file, "w") as file:
+        file.write(hostname)
+    with open(log_file, "a") as f:
+        f.write(f"{current_time} - Hostname set to {hostname}\n")
+    print(f"Hostname set to {hostname}")
+    print("Rebooting machine")
+    subprocess.run(command, check=True)
+
+def failure(e):
+    current_time = timestamp()
+    with open(log_file, "a") as f:
+        f.write(f"{current_time} - Hostname failed to update to {hostname}\n")
+        print(f"Hostname failed to update to {hostname}: {e}")
+    print(f"Hostname failed to update to {hostname}: {e}")
+
 
 def main():
     check_root()
     validate_hostname_path(hostname_file)
     validateLogPath(log_path)
-    validateLogFile(log_file_path)
-
-    command = ["reboot"]
+    validateLogFile(log_file)
 
     try:
-        current_time = timestamp()
-        with open(hostname_file, "w") as file:
-            file.write(hostname)
-        with open(log_file_path, "a") as f:
-            f.write(f"{current_time} - Hostname set to {hostname}\n")
-        print(f"Hostname set to {hostname}")
-        print("Rebooting machine")
-        subprocess.run(command, check=True)
+        success()
     except Exception as e:
-        current_time = timestamp()
-        with open(log_file_path, "a") as f:
-            f.write(f"{current_time} - Hostname failed to update to {hostname}\n")
-            print(f"Hostname failed to update to {hostname}: {e}")
-        print(f"Hostname failed to update to {hostname}: {e}")
+        failure(e)
 
 if __name__ == "__main__":
     main()
+
+
