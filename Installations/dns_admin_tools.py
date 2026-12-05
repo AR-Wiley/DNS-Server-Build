@@ -2,17 +2,16 @@ import os
 import sys
 import subprocess
 import shutil
+from pathlib import Path
 from datetime import datetime
 
-admin_tools = ["nmap", "mtr", "rsync", "git"]
-updates = ["dnf update -y","dnf upgrade -y","dnf dist-upgrade -y","dnf clean all","dnf autoremove -y"]
+log_path = Path("/var/log/SysAdmin-Logs")
+files = [log_path / "updates.log", log_path / "software.log"]
 
-log_path = "/var/log/SysAdmin-Logs"
-update_file = "updates.log"
-update_path = os.path.join(log_path,update_file)
-software_file = "software.log"
-software_path = os.path.join(log_path,software_file)
-file_paths = [software_path, update_path]
+updates = ["dnf update -y","dnf upgrade -y","dnf dist-upgrade -y","dnf clean all","dnf autoremove -y"]
+network_tools = ["nmap", "mtr", "tcpdump", "bind-utils", "traceroute", "iproute"]
+sys_admin_tools = ["rsync", "git", "vim-enhanced", "tmux", "bash-completion", "lsof"]
+monitoring_tools = ["htop", "sysstat", "iotop", "nc", "wget"]
 
 def check_root():
     if os.getuid() != 0:
@@ -23,58 +22,65 @@ def timestamp():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 def validateLogPath(path):
-    if not os.path.exists(path):
-        try:
-            os.makedirs(path)
-        except Exception as e:
-            print(f"An error has occured in creating log path: {e}")
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {path}: {e}")
+        sys.exit(1)
 
-def validateLogFile(path_lst):
-    for i in path_lst:
-        if not os.path.isfile(i):
-            try:
-                with open(i, "w") as f:
-                    pass
-            except Exception as e:
-                print(f"An error has occurred in creating log file: {e}")
+def validateLogFiles(files):
+    for file in files:
+        try:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch(exist_ok=True)
+        except Exception as e:
+            print(f"An error has occurred in creating {file}: {e}")
+            sys.exit(1)
 
 def update(lst):
-    for i in lst:
-        command = ["bash", "-c", i]
+    for update in lst:
+        log = log_path / "updates.log"
+        command = ["bash", "-c", update]
         try:
             subprocess.run(command, check=True)
             current_time = timestamp()
-            with open(update_path, "a") as f:
-                f.write(f"{current_time} - Success: {i}\n")
-            print(f"Success: {i}")
+            with open(log, "a") as f:
+                f.write(f"{current_time} - Success: {update}\n")
+            print(f"Success: {update}")
         except subprocess.CalledProcessError:
             current_time = timestamp()
-            with open(update_path, "a") as f:
-                f.write(f"{current_time} - Failed: {i}\n")
-            print(f"Failed: {i}")
+            with open(log, "a") as f:
+                f.write(f"{current_time} - Failed: {update}\n")
+            print(f"Failed: {update}")
+            sys.exit(1)
+
+def install_tools(tools):
+    for tool in tools:
+        log = log_path / "software.log"
+        command = ["dnf", "install", "-y", tool]
+        if shutil.which(tool) is not None:
+            print(f"{tool} is already installed.")
+        try:
+            subprocess.run(command, check=True)
+            current_time = timestamp()
+            with open(log, "a") as f:
+                f.write(f"{current_time} - Success: dnf install -y {tool}\n")
+            print(f"Success: {tool} installed")
+        except subprocess.CalledProcessError:
+            current_time = timestamp()
+            with open(log, "a") as f:
+                f.write(f"{current_time} - Failed: dnf install -y {tool}\n")
+            print(f"Failed: {tool} installation")
 
 def main():
     check_root()
     validateLogPath(log_path)
-    validateLogFile(file_paths)
+    validateLogFiles(files)
     update(updates)
+    install_tools(network_tools)
+    install_tools(sys_admin_tools)
+    install_tools(monitoring_tools)
 
-    for i in admin_tools:
-        command = ["dnf", "install", "-y", i]
-        if shutil.which(i) is not None:
-            print(f"{i} is already installed.")
-        try:
-            subprocess.run(command, check=True)
-            current_time = timestamp()
-            with open(software_path, "a") as f:
-                f.write(f"{current_time} - Success: dnf install -y {i}\n")
-            print(f"Success: {i} installed")
-        except subprocess.CalledProcessError:
-            current_time = timestamp()
-            with open(software_path, "a") as f:
-                f.write(f"{current_time} - Failed: dnf install -y {i}\n")
-            print(f"Failed: {i} installation")
 
 if __name__ == "__main__":
     main()
-
