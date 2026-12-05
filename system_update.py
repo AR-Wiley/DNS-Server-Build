@@ -1,13 +1,13 @@
 import os
 import sys
 import subprocess
+from pathlib import Path
 from datetime import datetime
 
 updates = ["dnf update -y","dnf upgrade -y","dnf dist-upgrade -y","dnf clean all","dnf autoremove -y"]
 
-log_path = "/var/log/SysAdmin-Logs"
-log_file = "updates.log"
-file_path = os.path.join(log_path,log_file)
+log_path = Path("/var/log/SysAdmin-Logs")
+update_log = log_path / "updates.log"
 
 def check_root():
     if os.getuid() != 0:
@@ -18,38 +18,44 @@ def timestamp():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 def validateLogPath(path):        
-    if not os.path.exists(path):
-        try:
-            os.makedirs(path)
-        except Exception as e:
-            print(f"An error has occured in creating log path: {e}")
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {path}: {e}")
+        sys.exit(1)
 
-def validateLogFile(path):
-    if not os.path.isfile(path):
-        try:
-            with open(path, "w") as f:
-                pass
-        except Exception as e:
-            print(f"An error has occured in creating log file: {e}")
+def validateLogFile(file):
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch(exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {file}: {e}")
+        sys.exit(1)
+
+def write_success(x):
+    current_time = timestamp()
+    with open(update_log, "a") as f:
+        f.write(f"{current_time} - Success: {x}\n")
+    print(f"Success: {x}")
+
+def write_failure(x):
+    current_time = timestamp()
+    with open(update_log, "a") as f:
+        f.write(f"{current_time} - Failed: {x}\n")
+    print(f"Failed: {x}")
 
 def main():
     check_root()
     validateLogPath(log_path)
-    validateLogFile(file_path)
+    validateLogFile(update_log)
     
     for i in updates:
         command = ["bash", "-c", i]
         try:
             subprocess.run(command, check=True)
-            current_time = timestamp()
-            with open(file_path, "a") as f:
-                f.write(f"{current_time} - Success: {i}\n")
-            print(f"Success: {i}")
+            write_success(i)
         except subprocess.CalledProcessError:
-            current_time = timestamp()
-            with open(file_path, "a") as f:
-                f.write(f"{current_time} - Failed: {i}\n")
-            print(f"Failed: {i}")
+            write_failure(i)
 
 if __name__ == "__main__":
     main()
