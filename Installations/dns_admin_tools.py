@@ -47,11 +47,11 @@ def update(lst):
             with open(log, "a") as f:
                 f.write(f"{current_time} - Success: {update}\n")
             print(f"Success: {update}")
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as e:
             current_time = timestamp()
             with open(log, "a") as f:
-                f.write(f"{current_time} - Failed: {update}\n")
-            print(f"Failed: {update}")
+                f.write(f"{current_time} - Failed: {update}: {e}\n")
+            print(f"Failed: {update}: {e}")
             sys.exit(1)
 
 def install_tools(tools):
@@ -66,11 +66,11 @@ def install_tools(tools):
             with open(log, "a") as f:
                 f.write(f"{current_time} - Success: dnf install -y {tool}\n")
             print(f"Success: {tool} installed")
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as e:
             current_time = timestamp()
             with open(log, "a") as f:
-                f.write(f"{current_time} - Failed: dnf install -y {tool}\n")
-            print(f"Failed: {tool} installation")
+                f.write(f"{current_time} - Failed: dnf install -y {tool}: {e}\n")
+            print(f"Failed: {tool} installation: {e}")
 
 def main():
     check_root()
