@@ -1,8 +1,9 @@
 import os
 import sys
+from pathlib import Path
 
-var_log = "/var/log"
-log_dir = "/var/log/SysAdmin-Logs"
+var_log = Path("/var/log")
+log_dir = Path("/var/log/SysAdmin-Logs")
 log_files = [
     "users.log",
     "groups.log",
@@ -24,7 +25,7 @@ def check_root():
         sys.exit(1)
 
 def validate_var_log(path):
-    if not os.path.exists(path):
+    if not path.exists():
         print(f"{path} does not exist. Cannot proceed.")
         sys.exit(1)
 
@@ -33,29 +34,19 @@ def main():
     check_root()
     validate_var_log(var_log)
 
-    if not os.path.exists(log_dir):
-        print("Path does not exist")
-        print("Creating path")
-        try:
-            os.makedirs(log_dir)
-            print("Path has been created")
-            print(log_dir)
-        except Exception as e:
-            print(f"An error has occured: {e}")
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        print(f"An error has occured in creating {log_dir}: {e}")
+        sys.exit(1)
 
     for i in log_files:
-        file_path = os.path.join(log_dir, i)
-        if not os.path.isfile(file_path):
-            print(f"Log file {i} does not exist")
-            print(f"Creating file {i}")
-            try:
-                with open(file_path, "x") as f:
-                    f.write(f"{i} ceated")
-                print(f"Created: {i}")
-            except FileExistsError:
-                print(f"{i} already exits.")
-            except Exception as e:
-                print(f"An error has occured: {e}")
+        try:
+            log_file = log_dir / i
+            log_file.touch(exist_ok=True)
+        except Exception as e:
+            print(f"An error has occured in creating {i}: {e}")
+            sys.exit(1)
 
 if __name__ == "__main__":
     main()
